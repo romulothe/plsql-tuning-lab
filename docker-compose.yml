@@ -1,0 +1,20 @@
+services:
+  oracle:
+    image: gvenzl/oracle-xe:21
+    container_name: oracle-xe-lab
+    ports:
+      - "1522:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      APP_USER: lab_tuning
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+
+volumes:
+  oracle-data:
