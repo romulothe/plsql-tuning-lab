@@ -74,7 +74,7 @@ docker compose logs -f oracle
 
 ```sql
 -- =============================================================
--- Bloco A: recriar a tabela do zero (permite repetir o laboratório)
+-- Bloco A: apagar a tabela, se existir, para o script poder ser repetido
 -- =============================================================
 BEGIN
     EXECUTE IMMEDIATE 'DROP TABLE employees_lab PURGE';
@@ -87,7 +87,7 @@ END;
 /
 
 -- =============================================================
--- Bloco B: criar a tabela e carregar 100.000 linhas
+-- Bloco B: criar a tabela e carregar as 100.000 linhas
 -- =============================================================
 CREATE TABLE employees_lab (
     employee_id   NUMBER PRIMARY KEY,
@@ -120,7 +120,7 @@ CONNECT BY LEVEL <= 100000;
 COMMIT;
 
 -- =============================================================
--- Bloco C: índice e estatísticas
+-- Bloco C: criar o índice e atualizar as estatísticas
 -- =============================================================
 CREATE INDEX idx_emp_dept ON employees_lab(department_id);
 
@@ -139,6 +139,9 @@ A primeira ideia era filtrar por departamento e status. Pelos dados, esse filtro
 `scripts/03_proc_naive.sql`:
 
 ```sql
+-- =============================================================
+-- Bloco A: criar a procedure apply_raise_naive
+-- =============================================================
 CREATE OR REPLACE PROCEDURE apply_raise_naive IS
     CURSOR c_emp IS
         SELECT
@@ -166,6 +169,9 @@ Cada iteração do `FOR` dispara um `UPDATE` separado, com uma troca de contexto
 `scripts/04_proc_bulk.sql`:
 
 ```sql
+-- =============================================================
+-- Bloco A: criar a procedure apply_raise_bulk
+-- =============================================================
 CREATE OR REPLACE PROCEDURE apply_raise_bulk IS
     CURSOR c_emp IS
         SELECT
@@ -211,7 +217,7 @@ O `BULK COLLECT` busca 1.000 linhas por chamada; o `FORALL` envia essas 1.000 at
 
 ```sql
 -- =============================================================
--- 05_benchmark.sql: 3 rodadas, dados restaurados antes de cada execução
+-- Bloco A: benchmark em 3 rodadas
 -- =============================================================
 SET SERVEROUTPUT ON
 
@@ -313,7 +319,9 @@ ALTER DATABASE ADD LOGFILE GROUP 4 ('/opt/oracle/oradata/XE/redo04.log') SIZE 51
 ALTER DATABASE ADD LOGFILE GROUP 5 ('/opt/oracle/oradata/XE/redo05.log') SIZE 512M;
 
 -- =============================================================
--- Bloco B: sair dos grupos antigos (conferir o status antes do Bloco C)
+-- Bloco B: sair dos grupos antigos
+-- Repita até os grupos 1 e 2 ficarem INACTIVE; às vezes é preciso rodar
+-- mais de uma vez.
 -- =============================================================
 ALTER SYSTEM SWITCH LOGFILE;
 
@@ -330,7 +338,7 @@ FROM v$log
 ORDER BY group#;
 
 -- =============================================================
--- Bloco C: apagar os grupos pequenos (só quando estiverem INACTIVE)
+-- Bloco C: apagar os grupos pequenos (só com 1 e 2 INACTIVE)
 -- =============================================================
 ALTER DATABASE DROP LOGFILE GROUP 1;
 
