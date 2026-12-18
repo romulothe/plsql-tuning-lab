@@ -1,7 +1,9 @@
 # Caso Prático: Tuning de PL/SQL com BULK COLLECT e FORALL
 
 **Autor:** Rômulo Leite Brito
+
 **Data:** 18/12/2026
+
 **Objetivo:** Medir, com evidências numéricas, a diferença entre atualizar 100.000 registros linha a linha (anti-padrão) e em massa (BULK COLLECT + FORALL) e, principalmente, identificar com dados onde o tempo realmente estava sendo gasto.
 
 ---
