@@ -379,7 +379,54 @@ Os eventos `log file switch` saíram do topo. As cinco maiores esperas somam men
 
 Comparando o tempo medido no benchmark com o tempo gasto dentro do SQL, a estimativa por diferença é de cerca de 0,8 s fora do SQL na versão ingênua (2,23 s medidos contra 1,42 s no SQL) e cerca de 0,1 s na versão em massa (1,00 s contra 0,91 s). Essa diferença corresponde, em boa parte, ao vai-e-volta entre PL/SQL e SQL que o processamento em massa elimina.
 
-## 10. Aprendizado
+## 10. Evidências
+
+Os prints abaixo são de uma nova medição, feita em 19/12/2026 depois de reiniciar o container. Os valores absolutos diferem um pouco dos da seção 9, porque os tempos variam entre execuções, mas a proporção se mantém.
+
+| Item | Medição da seção 9 | Medição dos prints |
+|---|---|---|
+| Média da versão ingênua | 0,74 s | 0,84 s |
+| Média da versão em massa | 0,33 s | 0,35 s |
+| Redução de tempo | cerca de 55% | cerca de 58% |
+| Buffer gets (ingênua / em massa) | 908.207 / 617.852 | 908.384 / 617.766 |
+
+### 10.1 Container saudável
+
+![Container oracle-xe-lab com status healthy](evidencias/01_container_saudavel.png)
+
+O container `oracle-xe-lab` (imagem `gvenzl/oracle-xe:21`) com status `healthy`, na porta 1522 do host.
+
+### 10.2 Conferência dos dados
+
+![Resultado da conferência da tabela](evidencias/02_conferencia_100000.png)
+
+A tabela `employees_lab` tem 100.000 linhas, salário mínimo de 3.007 e máximo de 703.000. O filtro antigo (departamento 10 e status ativo) atingiria só 6.666 linhas, o que justifica a decisão de processar todas.
+
+### 10.3 Benchmark
+
+![Saída do benchmark com 3 rodadas](evidencias/03_benchmark_final.png)
+
+Três rodadas, alternando as versões. A soma dos salários é idêntica nas seis execuções (`38830385000`). Médias: 0,84 s na ingênua e 0,35 s na em massa.
+
+### 10.4 V$SQL
+
+![Consulta ao V$SQL depois da correção](evidencias/04_vsql_depois.png)
+
+A versão ingênua teve 300.000 execuções do `UPDATE`; a em massa, 300. A em massa fez cerca de 32% menos leituras de bloco e cerca de 45% menos CPU (0,91 s contra 1,64 s). A primeira linha é o `UPDATE` do `reset_dados`, que restaura os salários entre as rodadas e não entra no tempo medido.
+
+### 10.5 Eventos de espera
+
+![Principais eventos de espera depois da correção](evidencias/05_esperas_depois.png)
+
+Nenhum evento `log file switch` entre as cinco maiores esperas, que somam menos de 2 s. Antes da correção, só o `log file switch (checkpoint incomplete)` chegava a 57,24 s (seção 8.3).
+
+### 10.6 Redo logs depois da correção
+
+![Grupos de redo log depois da correção](evidencias/06_redo_logs_final.png)
+
+Três grupos de 512 MB (3, 4 e 5), sem sobra dos grupos de 20 MB. A consulta foi executada na raiz do container, pelo SQL*Plus.
+
+## 11. Aprendizado
 
 - O processamento em massa funcionou como esperado: mil vezes menos execuções, cerca de 32% menos leituras de bloco, cerca de 39% menos CPU e cerca de 55% menos tempo total.
 - A primeira medição não mostrou nada disso, porque um gargalo de ambiente (redo logs pequenos) dominava o tempo e era igual para as duas versões. Sem olhar os eventos de espera, a conclusão errada teria sido "o BULK COLLECT não ajuda".
@@ -391,7 +438,7 @@ Comparando o tempo medido no benchmark com o tempo gasto dentro do SQL, a estima
 - Um único ambiente (Oracle XE em Docker no Windows); os valores absolutos mudam em outros ambientes.
 - A estimativa do custo das trocas de contexto é indireta (por diferença).
 
-## 11. Como reproduzir
+## 12. Como reproduzir
 
 1. Criar o `.env` (a partir do `.env.example`) e subir o container: `docker compose up -d`.
 2. Conectar como `system` ao serviço `XE` e aplicar a correção de redo logs (`scripts/00_admin_redo.sql`, um bloco por vez). Uma instalação nova do container vem com os redo logs pequenos.
@@ -406,6 +453,13 @@ plsql-tuning-lab/
   .env.example
   .gitignore
   README.md
+  evidencias/
+    01_container_saudavel.png
+    02_conferencia_100000.png
+    03_benchmark_final.png
+    04_vsql_depois.png
+    05_esperas_depois.png
+    06_redo_logs_final.png
   scripts/
     00_admin_redo.sql
     01_setup_table.sql
